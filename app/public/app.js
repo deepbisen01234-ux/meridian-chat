@@ -358,7 +358,7 @@ function startNewChat() {
 
   const empty = document.createElement('p');
   empty.className = 'empty';
-  empty.textContent = 'New chat. Nothing here yet.';
+  empty.textContent = 'Nothing here yet.';
   els.turns.append(empty);
   els.turns.dataset.state = 'empty';
   els.empty = empty;
