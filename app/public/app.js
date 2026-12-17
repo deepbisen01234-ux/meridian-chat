@@ -14,6 +14,8 @@ const els = {
   notice: document.getElementById('notice'),
   jump: document.getElementById('jump'),
   brand: document.querySelector('.brand'),
+  tokenGate: document.getElementById('token-gate'),
+  tokenInput: document.getElementById('access-token'),
 };
 
 /** @type {Array<{role: 'user'|'assistant', content: string}>} */
@@ -26,6 +28,19 @@ let activeRequest = null;
  * never strand the view mid-thread with the control appearing on its own.
  */
 const FOLLOW_DISTANCE = 240;
+
+/** Shared access token, only used when the server asks for one. */
+const TOKEN_STORAGE_KEY = 'meridian:access-token';
+
+function readStoredToken() {
+  try {
+    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+let accessToken = readStoredToken();
 
 /* Scrolling -------------------------------------------------------------- */
 
@@ -171,6 +186,14 @@ function clearNotice() {
   delete els.notice.dataset.tone;
 }
 
+/** Shown only when the server is configured with ACCESS_TOKEN. */
+function revealTokenGate(message) {
+  els.tokenGate.hidden = false;
+  els.tokenInput.value = '';
+  els.tokenInput.focus();
+  if (message) showNotice(message, { tone: 'neutral' });
+}
+
 /* Composer --------------------------------------------------------------- */
 
 function resizeInput() {
@@ -242,13 +265,23 @@ async function streamAssistantReply() {
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(accessToken ? { 'x-access-token': accessToken } : {}),
+      },
       body: JSON.stringify({ messages }),
       signal: controller.signal,
     });
 
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
+
+      if (response.status === 401 && payload?.error?.code === 'ACCESS_TOKEN_REQUIRED') {
+        turn.turn.remove();
+        revealTokenGate(payload.error.message);
+        return;
+      }
+
       throw new Error(
         payload?.error?.message || `The server answered with status ${response.status}.`,
       );
@@ -306,7 +339,9 @@ async function streamAssistantReply() {
     els.brand.classList.remove('is-streaming');
     syncSendState();
     syncJump();
-    els.input.focus({ preventScroll: true });
+    if (els.tokenGate.hidden) {
+      els.input.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -397,6 +432,24 @@ els.input.addEventListener('keydown', (event) => {
 });
 
 els.newChat.addEventListener('click', startNewChat);
+
+els.tokenGate.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const value = els.tokenInput.value.trim();
+  if (!value) return;
+
+  accessToken = value;
+  try {
+    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, value);
+  } catch {
+    // Storage can be blocked; the token still works for this page load.
+  }
+
+  els.tokenGate.hidden = true;
+  els.tokenInput.value = '';
+  clearNotice();
+  retryLatest();
+});
 
 els.thread.addEventListener('scroll', syncJump, { passive: true });
 

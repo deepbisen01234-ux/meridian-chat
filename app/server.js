@@ -10,6 +10,9 @@ const config = getConfig();
 const app = express();
 
 app.disable('x-powered-by');
+// Only trust proxy headers when the deployment actually sits behind one,
+// otherwise a client could spoof X-Forwarded-For and dodge the rate limit.
+app.set('trust proxy', config.security.trustProxy);
 app.use(express.json({ limit: '256kb' }));
 app.use('/api', createChatRouter(config));
 app.use(express.static(path.join(here, 'public'), { extensions: ['html'] }));
@@ -38,6 +41,15 @@ app.use((error, req, res, next) => {
 app.listen(config.port, () => {
   console.log(`[server] listening on http://localhost:${config.port}`);
   console.log(`[server] model: ${config.model}`);
+  if (config.security.accessToken) {
+    console.log('[server] /api/chat requires an access token');
+  }
+  if (config.security.rateLimit.max > 0) {
+    const seconds = Math.round(config.security.rateLimit.windowMs / 1000);
+    console.log(
+      `[server] rate limit: ${config.security.rateLimit.max} requests per ${seconds}s per IP`,
+    );
+  }
   if (!config.isConfigured) {
     console.warn(
       '[server] GEMINI_API_KEY is not set. Copy .env.example to .env, add your key, then restart.',

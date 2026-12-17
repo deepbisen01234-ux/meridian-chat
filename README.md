@@ -38,12 +38,46 @@ reports a clear `NOT_CONFIGURED` error instead of failing silently.
 
 ## Configuration
 
-| Variable        | Default               | Purpose                                   |
-| --------------- | --------------------- | ----------------------------------------- |
-| `GROQ_API_KEY`  | —                     | Server-side key. `API_KEY` also accepted. |
-| `GROQ_MODEL`    | `openai/gpt-oss-120b` | Any chat model the key can access.        |
-| `PORT`          | `3000`                | HTTP port.                                |
-| `SYSTEM_PROMPT` | built in              | Overrides the assistant's instructions.   |
+| Variable               | Default               | Purpose                                       |
+| ---------------------- | --------------------- | --------------------------------------------- |
+| `GROQ_API_KEY`         | —                     | Server-side key. `API_KEY` also accepted.     |
+| `GROQ_MODEL`           | `openai/gpt-oss-120b` | Any chat model the key can access.            |
+| `PORT`                 | `3000`                | HTTP port.                                    |
+| `SYSTEM_PROMPT`        | built in              | Overrides the assistant's instructions.       |
+| `ACCESS_TOKEN`         | empty (open)          | Shared token required on `/api/chat`.         |
+| `RATE_LIMIT_MAX`       | `20`                  | Requests per IP per window; `0` disables.     |
+| `RATE_LIMIT_WINDOW_MS` | `60000`               | Length of the rate-limit window.              |
+| `TRUST_PROXY`          | `false`               | Trust `X-Forwarded-For` (only behind a proxy).|
+
+## Protecting the endpoint
+
+By default the API is open, which is fine on `localhost`. Before putting it on a
+public URL, set a shared token:
+
+```bash
+ACCESS_TOKEN=$(openssl rand -hex 24)
+```
+
+Every `POST /api/chat` must then send it as `x-access-token` (or a bearer token).
+The page handles this itself: the first reply returns `401 ACCESS_TOKEN_REQUIRED`,
+a small token field appears above the composer, and the token is remembered for
+that browser tab only. Requests are retried with it automatically.
+
+Rate limiting is on by default at **20 requests per IP per minute**, returning
+`429` with `Retry-After`, `RateLimit-Limit`, `RateLimit-Remaining` and
+`RateLimit-Reset` headers. Set `RATE_LIMIT_MAX=0` to switch it off.
+
+Two caveats worth knowing:
+
+- Limiting is **per process and in memory**. Run one instance, or accept that
+  each replica enforces its own budget (put a shared limiter at the edge if you
+  scale out).
+- `TRUST_PROXY` stays `false` unless you deploy behind a reverse proxy you
+  control. Trusting forwarded headers from the public internet lets a client
+  spoof its IP and skip the limit.
+
+The shared token is a convenience gate, not user accounts — anyone with the token
+can chat, and it travels in a request header (use HTTPS in production).
 
 Not every model is enabled on every account. To see what yours can use:
 
@@ -63,7 +97,7 @@ answers with `text/event-stream`:
 | `done`  | `{}`                            |
 | `error` | `{ "code", "message" }`         |
 
-`GET /api/health` returns `{ ok, provider, model, configured }`.
+`GET /api/health` returns `{ ok, provider, model, configured, authRequired, rateLimit }`.
 
 Limits: 40 messages per request, 4,000 characters per message, 1,024 output tokens
 (`app/src/config.js`).
@@ -93,8 +127,8 @@ colour. All colours, type sizes, radii and shadows are tokens at the top of
 
 - Conversation history lives in the browser tab only — nothing is stored on the
   server, and a reload starts fresh.
-- `/api/chat` has no authentication or rate limiting. It is meant to run locally;
-  add both before exposing it publicly.
+- `/api/chat` ships with rate limiting on and an optional shared token. See
+  [Protecting the endpoint](#protecting-the-endpoint) before exposing it publicly.
 - Swapping providers only means rewriting `app/src/groq.js`; the SSE contract and
   the whole frontend stay unchanged.
 

@@ -33,6 +33,17 @@
           Jump to latest <span aria-hidden="true">&darr;</span>
         </button>
         <p class="notice" id="notice" role="status" hidden></p>
+        <form class="token-gate" id="token-gate" hidden>
+          <label class="visually-hidden" for="access-token">Access token</label>
+          <input
+            class="token-input"
+            id="access-token"
+            type="password"
+            placeholder="Access token"
+            autocomplete="off"
+          />
+          <button class="token-save" type="submit">Connect</button>
+        </form>
         <div class="composer-rule" aria-hidden="true"></div>
         <form class="well" id="composer" novalidate>
           <label class="visually-hidden" for="message">Message</label>

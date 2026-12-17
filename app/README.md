@@ -8,8 +8,10 @@ never reaches the browser.
 app/
 ├── server.js              Express app: static files + /api routes
 ├── src/
-│   ├── config.js          Env values and request limits in one place
+│   ├── config.js          Env values, request limits, security settings
 │   ├── chat-route.js      POST /api/chat (SSE) and GET /api/health
+│   ├── rate-limit.js      In-memory per-IP fixed-window limiter
+│   ├── access-token.js    Optional shared-token gate (timing-safe compare)
 │   └── groq.js            Groq streaming client (OpenAI-compatible, no SDK)
 └── public/
     ├── index.html         Chat shell
@@ -44,6 +46,10 @@ message returns a clear `NOT_CONFIGURED` error instead of a silent failure.
 | `GROQ_MODEL`   | `openai/gpt-oss-120b`   | Any chat model the key can access.         |
 | `PORT`         | `3000`                  | HTTP port.                                 |
 | `SYSTEM_PROMPT`| built in                | Overrides the assistant's instructions.    |
+| `ACCESS_TOKEN` | empty (open)            | Shared token required on `/api/chat`.      |
+| `RATE_LIMIT_MAX` | `20`                  | Requests per IP per window; `0` disables.  |
+| `RATE_LIMIT_WINDOW_MS` | `60000`        | Length of the rate-limit window.           |
+| `TRUST_PROXY`  | `false`                 | Trust `X-Forwarded-For` (proxy only).      |
 
 Models available to a key can be listed with:
 
@@ -74,9 +80,14 @@ Response: `text/event-stream`, one event per line pair.
 | `error` | `{ "code", "message" }`              | Provider failed mid-stream. |
 
 Non-streaming failures return JSON: `400 INVALID_REQUEST` (bad body, empty or
-oversized message, last message not from the user), `503 NOT_CONFIGURED`
+oversized message, last message not from the user), `401 ACCESS_TOKEN_REQUIRED`
+(when `ACCESS_TOKEN` is set and the request does not carry it), `503 NOT_CONFIGURED`
 (missing key), `502 INVALID_API_KEY` / `MODEL_NOT_FOUND` / `UPSTREAM_ERROR`,
 `429 RATE_LIMITED`.
+
+Send the shared token as `x-access-token: <token>` or `Authorization: Bearer <token>`.
+Rate-limited responses carry `Retry-After`; every response carries
+`RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds).
 
 ### `GET /api/health`
 
@@ -104,6 +115,11 @@ They live in `src/config.js` under `LIMITS`.
 
 - Conversation history is kept in the browser tab only — nothing is stored
   server-side, and a reload starts fresh.
+- Rate limiting is per process, in memory. One instance is the intended setup;
+  with several replicas each keeps its own counters. Keep `TRUST_PROXY=false`
+  unless a proxy you control sets `X-Forwarded-For`, or clients can spoof IPs.
+- The shared token is a convenience gate, not accounts. It travels in a header,
+  so use HTTPS in production.
 - Stopping a reply aborts the upstream request, so tokens the model would have
   produced after the stop are not generated.
 - The visual language (single column, no bubbles, hairline beside each answer)

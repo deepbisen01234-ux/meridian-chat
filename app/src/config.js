@@ -14,16 +14,35 @@ export const LIMITS = Object.freeze({
   maxOutputTokens: 1024,
 });
 
+const DEFAULT_RATE_LIMIT_MAX = 20;
+const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+
+function readNumber(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export function getConfig() {
   const apiKey = process.env.GROQ_API_KEY || process.env.API_KEY || '';
 
   return {
-    port: Number(process.env.PORT) || 3000,
+    port: readNumber(process.env.PORT, 3000),
     provider: 'groq',
     apiKey,
     model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     systemPrompt: process.env.SYSTEM_PROMPT || DEFAULT_SYSTEM_PROMPT,
     limits: LIMITS,
     isConfigured: Boolean(apiKey),
+    security: {
+      // Empty means the chat API is open, as before.
+      accessToken: (process.env.ACCESS_TOKEN || '').trim(),
+      // Only enable behind a proxy you control; otherwise clients can spoof IPs.
+      trustProxy: /^(1|true|yes|on)$/i.test(process.env.TRUST_PROXY || ''),
+      rateLimit: {
+        max: readNumber(process.env.RATE_LIMIT_MAX, DEFAULT_RATE_LIMIT_MAX),
+        windowMs: readNumber(process.env.RATE_LIMIT_WINDOW_MS, DEFAULT_RATE_LIMIT_WINDOW_MS),
+      },
+    },
   };
 }

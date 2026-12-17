@@ -1,5 +1,7 @@
 import express from 'express';
 import { streamReply, ProviderError } from './groq.js';
+import { createRateLimiter } from './rate-limit.js';
+import { requireAccessToken } from './access-token.js';
 
 const VALID_ROLES = new Set(['user', 'assistant']);
 
@@ -47,16 +49,30 @@ function writeEvent(res, event, data) {
 export function createChatRouter(config) {
   const router = express.Router();
 
+  const rateLimit = createRateLimiter({
+    windowMs: config.security.rateLimit.windowMs,
+    max: config.security.rateLimit.max,
+  });
+  const requireToken = requireAccessToken(config.security.accessToken);
+
   router.get('/health', (req, res) => {
     res.json({
       ok: true,
       provider: config.provider,
       model: config.model,
       configured: config.isConfigured,
+      authRequired: Boolean(config.security.accessToken),
+      rateLimit:
+        config.security.rateLimit.max > 0
+          ? {
+              max: config.security.rateLimit.max,
+              windowMs: config.security.rateLimit.windowMs,
+            }
+          : 'disabled',
     });
   });
 
-  router.post('/chat', async (req, res) => {
+  router.post('/chat', requireToken, rateLimit, async (req, res) => {
     const { messages, error } = validateMessages(req.body?.messages, config.limits);
     if (error) {
       res.status(400).json({ error: { code: 'INVALID_REQUEST', message: error } });
