@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Meridian</title>
+    <meta name="description" content="A small chat app that talks to Gemini." />
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&family=Zilla+Slab:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <h1 class="brand">Meridian</h1>
+        <button class="new-chat" id="new-chat" type="button">New chat</button>
+      </header>
+      <div class="header-rule" aria-hidden="true"></div>
+
+      <main class="thread" id="thread" role="log" aria-live="polite" aria-label="Conversation">
+        <div class="turns" id="turns">
+          <p class="empty" id="empty">New chat. Nothing here yet.</p>
+        </div>
+      </main>
+
+      <div class="composer-area">
+        <button class="jump" id="jump" type="button" hidden>
+          Jump to latest <span aria-hidden="true">&darr;</span>
+        </button>
+        <p class="notice" id="notice" role="status" hidden></p>
+        <div class="composer-rule" aria-hidden="true"></div>
+        <form class="well" id="composer" novalidate>
+          <label class="visually-hidden" for="message">Message</label>
+          <textarea
+            class="input"
+            id="message"
+            rows="1"
+            placeholder="Message"
+            autocomplete="off"
+            autocapitalize="sentences"
+            spellcheck="false"
+          ></textarea>
+          <div class="composer-row">
+            <button class="send" id="send" type="submit" disabled>Send</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

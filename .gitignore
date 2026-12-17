@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment files — never commit keys
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local scratch
+chatbot.txt
+.kombai/tmp/
