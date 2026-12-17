@@ -20,10 +20,12 @@ const els = {
 let messages = [];
 let activeRequest = null;
 
-/** Distance from the bottom that still counts as "following the reply". */
-const FOLLOW_THRESHOLD = 120;
-/** How far you must scroll back before "Jump to latest" is offered. */
-const JUMP_THRESHOLD = 220;
+/**
+ * How far from the bottom still counts as following the reply. One threshold
+ * for both "keep scrolling" and "show Jump to latest", so a burst of tokens can
+ * never strand the view mid-thread with the control appearing on its own.
+ */
+const FOLLOW_DISTANCE = 240;
 
 /* Scrolling -------------------------------------------------------------- */
 
@@ -38,9 +40,8 @@ function scrollToLatest() {
 let following = true;
 
 function syncJump() {
-  const distance = distanceFromBottom();
-  following = distance < FOLLOW_THRESHOLD;
-  els.jump.hidden = distance < JUMP_THRESHOLD;
+  following = distanceFromBottom() < FOLLOW_DISTANCE;
+  els.jump.hidden = following;
 }
 
 /* Rendering -------------------------------------------------------------- */
@@ -67,7 +68,9 @@ function addUserTurn(text) {
   turn.textContent = text;
   els.turns.append(turn);
   scrollToLatest();
-  syncJump();
+  // Sending always means "show me the answer", even if you were reading back.
+  following = true;
+  els.jump.hidden = true;
 }
 
 function addAssistantTurn() {
